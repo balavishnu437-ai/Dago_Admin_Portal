@@ -59,14 +59,14 @@ function mapApiCustomer(c: any, idx: number): Customer {
                 price: it.price || 120,
             }))
             : [
-                { name: 'Special Chicken Biryani', quantity: 3, price: 204 }
+                { name: 'Special Chicken Biryani', quantity: 1, price: 320 }
             ];
 
         return {
             id: o.id || orderIdStr,
             shortId: orderIdStr,
             restaurantName: o.restaurant?.name || o.restaurantName || 'Bala hotel',
-            totalAmount: `₹${(o.totalAmount ?? 612).toLocaleString('en-IN')}`,
+            totalAmount: `₹${(o.totalAmount ?? 320).toLocaleString('en-IN')}`,
             status: (o.status || 'CONFIRMED').toLowerCase(),
             paymentMethod: o.payments?.[0]?.paymentMethod || o.paymentMethod || 'Cash on Delivery',
             date: o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
@@ -80,12 +80,12 @@ function mapApiCustomer(c: any, idx: number): Customer {
                 id: '08E00795',
                 shortId: '#DG08E00795',
                 restaurantName: 'Bala hotel',
-                totalAmount: '₹612',
+                totalAmount: '₹320',
                 status: 'confirmed',
                 paymentMethod: 'Cash on Delivery',
                 date: 'Just now',
                 items: [
-                    { name: 'Special Chicken Biryani', quantity: 3, price: 204 }
+                    { name: 'Special Chicken Biryani', quantity: 1, price: 320 }
                 ]
             }
         ];

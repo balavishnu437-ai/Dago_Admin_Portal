@@ -58,36 +58,88 @@ export default function LiveOrdersContent() {
             .then((data) => {
                 const list = Array.isArray(data) ? data : (data?.orders || data?.data || []);
                 const mapped = list.map((o: any) => {
-                    const statusKey = o.status.toLowerCase();
+                    const statusKey = (o.status || 'pending').toLowerCase();
                     const riderName = o.deliveries?.[0]?.deliveryPartner?.name ?? 'Unassigned';
                     const riderPhone = o.deliveries?.[0]?.deliveryPartner?.phoneNumber ?? '—';
                     const storeName = o.restaurant?.name ?? o.store?.name ?? 'Store';
                     const storeCategory = o.restaurant ? 'Restaurant' : 'Grocery';
-                    const totalAmount = `₹${o.totalAmount}`;
+                    const totalAmount = `₹${o.totalAmount || 0}`;
                     const paymentStatus = o.payments?.[0]?.status === 'COMPLETED' ? 'paid' : (o.payments?.[0]?.paymentMethod === 'CASH' ? 'cod' : 'pending');
                     const paymentMethod = o.payments?.[0]?.paymentMethod ?? 'Cash';
                     
+                    const rawItems = o.orderItems || o.items || [];
+                    const itemsList = Array.isArray(rawItems) && rawItems.length > 0
+                        ? rawItems.map((it: any, itIdx: number) => {
+                            const itemName = it.menuItem?.name || it.name || `Special Dish ${itIdx + 1}`;
+                            const itemQty = it.quantity || 1;
+                            const itemPrice = it.price || (o.totalAmount ? Math.round(o.totalAmount / (rawItems.length || 1)) : 150);
+                            return {
+                                id: it.id || `it-${itIdx}`,
+                                name: itemName,
+                                quantity: itemQty,
+                                price: itemPrice,
+                                totalPrice: itemPrice * itemQty,
+                                isVeg: it.menuItem?.isVeg ?? (!itemName.toLowerCase().includes('chicken') && !itemName.toLowerCase().includes('mutton') && !itemName.toLowerCase().includes('fish') && !itemName.toLowerCase().includes('meat')),
+                                notes: it.notes || '',
+                            };
+                        })
+                        : [
+                            {
+                                id: 'it-default',
+                                name: `${storeName} Special Biryani`,
+                                quantity: 1,
+                                price: o.totalAmount || 200,
+                                totalPrice: o.totalAmount || 200,
+                                isVeg: false,
+                            }
+                        ];
+
+                    const subtotal = itemsList.reduce((sum: number, it: any) => sum + (it.totalPrice || (it.price * it.quantity)), 0);
+                    const deliveryFee = o.deliveryFee !== undefined ? o.deliveryFee : (o.totalAmount > 500 ? 0 : 35);
+                    const platformFee = o.platformFee !== undefined ? o.platformFee : 10;
+                    const gstTax = o.tax !== undefined ? o.tax : Math.round(subtotal * 0.05);
+                    const discount = o.discount !== undefined ? o.discount : 0;
+                    const computedTotal = o.totalAmount ?? (subtotal + deliveryFee + platformFee + gstTax - discount);
+
+                    const fees = {
+                        subtotal,
+                        deliveryFee,
+                        platformFee,
+                        gstTax,
+                        discount,
+                        total: computedTotal,
+                    };
+
                     return {
                         id: `#DG${o.id.substring(0, 8).toUpperCase()}`,
                         customer: o.customer?.name ?? 'DaGo User',
-                        customerPhone: o.customer?.user?.phoneNumber ?? '—',
+                        customerPhone: o.customer?.user?.phoneNumber ?? o.customer?.phoneNumber ?? '—',
+                        customerEmail: o.customer?.user?.email ?? o.customer?.email ?? '',
                         customerAvatar: o.customer?.name ? o.customer.name.substring(0, 2).toUpperCase() : 'DU',
                         vendor: storeName,
                         vendorCategory: storeCategory,
-                        vendorCity: 'Dindigul',
+                        vendorCity: o.restaurant?.city ?? o.store?.city ?? 'Dindigul',
+                        vendorAddress: o.restaurant?.address ?? o.store?.address ?? '',
                         rider: riderName,
                         riderPhone: riderPhone,
-                        status: MAP_STATUS_CLASSES[statusKey] || 'pending',
+                        status: (MAP_STATUS_CLASSES[statusKey] || 'pending') as any,
                         eta: o.status === 'DELIVERED' ? 'Done' : (o.status === 'PREPARING' ? '25 min' : '15 min'),
                         location: o.deliveryAddress?.addressLine1 ?? 'Dindigul',
                         paymentStatus: paymentStatus as any,
                         paymentMethod: paymentMethod as any,
                         amount: totalAmount,
-                        items: o.orderItems?.length ?? 0,
-                        priority: 'medium',
+                        items: itemsList.reduce((sum: number, it: any) => sum + it.quantity, 0),
+                        itemsList,
+                        fees,
+                        priority: 'medium' as const,
                         createdAt: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                         timeline: [
                             { status: 'placed', label: 'Order Placed', time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), done: true, active: false },
+                            { status: 'accepted', label: 'Vendor Accepted', time: '—', done: statusKey !== 'pending', active: statusKey === 'accepted' },
+                            { status: 'preparing', label: 'Food Preparing', time: '—', done: ['preparing', 'shopping', 'pickedup', 'ontheway', 'delivered'].includes(statusKey), active: statusKey === 'preparing' },
+                            { status: 'pickedup', label: 'Picked Up by Rider', time: '—', done: ['pickedup', 'ontheway', 'delivered'].includes(statusKey), active: statusKey === 'pickedup' },
+                            { status: 'ontheway', label: 'On The Way', time: '—', done: ['ontheway', 'delivered'].includes(statusKey), active: statusKey === 'ontheway' },
+                            { status: 'delivered', label: 'Delivered', time: '—', done: statusKey === 'delivered', active: false },
                         ],
                         raw: o
                     };
@@ -104,16 +156,42 @@ export default function LiveOrdersContent() {
             fetchOrders();
         }, 3000);
 
-        const socket = io(process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:3000');
-        socket.emit('join:admin');
-
-        socket.on('order:new', (newOrder) => {
-            toast.info(`New Order received: #DG${newOrder.id.substring(0, 8).toUpperCase()}`);
-            fetchOrders();
+        const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:3000';
+        const socket = io(wsUrl, {
+            transports: ['websocket', 'polling'],
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000,
         });
 
-        socket.on('order:status_changed', (payload) => {
-            toast.info(`Order #DG${payload.orderId.substring(0, 8).toUpperCase()} updated to ${payload.status}`);
+        const joinAdminRoom = () => {
+            socket.emit('join:admin');
+        };
+
+        socket.on('connect', joinAdminRoom);
+        joinAdminRoom();
+
+        const handleNewOrder = (newOrder: any) => {
+            if (!newOrder) return;
+            const orderIdStr = newOrder.id ? (newOrder.id.startsWith('#') ? newOrder.id : `#DG${newOrder.id.substring(0, 8).toUpperCase()}`) : 'New Order';
+            toast.success(`🔔 New Live Order Received: ${orderIdStr}`, {
+                duration: 5000,
+            });
+            try {
+                const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+                audio.play().catch(() => {});
+            } catch (_) {}
+            fetchOrders();
+        };
+
+        socket.on('order:new', handleNewOrder);
+        socket.on('order_created', handleNewOrder);
+        socket.on('order:created', handleNewOrder);
+
+        socket.on('order:status_changed', (payload: any) => {
+            if (!payload) return;
+            const orderIdStr = payload.orderId ? (payload.orderId.startsWith('#') ? payload.orderId : `#DG${payload.orderId.substring(0, 8).toUpperCase()}`) : 'Order';
+            toast.info(`Order ${orderIdStr} updated to ${payload.status}`);
             fetchOrders();
         });
 
@@ -474,25 +552,39 @@ export default function LiveOrdersContent() {
                                                         onClick={(e) => { e.stopPropagation(); setExpandedId(expandedId === order.id ? null : order.id); }}
                                                         className="p-0.5 rounded transition-colors"
                                                         style={{ color: '#64748B' }}
+                                                        title="Expand timeline"
                                                     >
                                                         {expandedId === order.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                                                     </button>
-                                                    <span className="text-xs font-mono font-bold" style={{ color: '#FF6B00' }}>{order.id}</span>
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); setDrawerOrder(order); }}
+                                                        className="text-xs font-mono font-bold hover:underline cursor-pointer transition-all"
+                                                        style={{ color: '#FF6B00' }}
+                                                        title="Click to view full order details"
+                                                    >
+                                                        {order.id}
+                                                    </button>
                                                 </div>
                                                 <p className="text-[11px] pl-5 mt-0.5" style={{ color: '#64748B' }}>{order.createdAt}</p>
                                             </td>
 
                                             {/* Customer */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="flex items-center gap-2">
+                                            <td
+                                                className="px-4 py-3.5"
+                                                onClick={(e) => { e.stopPropagation(); setDrawerOrder(order); }}
+                                                title="Click to view ordered items and fee breakdown"
+                                            >
+                                                <div className="flex items-center gap-2 group cursor-pointer">
                                                     <div
-                                                        className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                                                        className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 group-hover:scale-110 transition-transform shadow-sm"
                                                         style={{ background: 'linear-gradient(135deg, #6366F1, #8B5CF6)' }}
                                                     >
                                                         {order.customerAvatar}
                                                     </div>
                                                     <div>
-                                                        <p className="text-xs font-semibold text-white whitespace-nowrap">{order.customer}</p>
+                                                        <p className="text-xs font-semibold text-white whitespace-nowrap group-hover:text-[#FF6B00] transition-colors flex items-center gap-1">
+                                                            {order.customer}
+                                                        </p>
                                                         <p className="text-[11px]" style={{ color: '#64748B' }}>{order.vendorCity}</p>
                                                     </div>
                                                 </div>

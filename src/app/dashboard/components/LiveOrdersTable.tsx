@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Clock } from 'lucide-react';
 import { getDashboardOrders } from '@/lib/api';
+import OrderDetailDrawer from '@/app/live-order-management/components/OrderDetailDrawer';
+import type { Order, OrderItem } from '@/app/live-order-management/components/orderData';
+import { io } from 'socket.io-client';
+import { toast } from 'sonner';
 
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Pending', confirmed: 'Accepted', preparing: 'Preparing',
@@ -19,21 +23,147 @@ export default function LiveOrdersTable() {
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<'active' | 'all'>('active');
+    const [drawerOrder, setDrawerOrder] = useState<Order | null>(null);
 
-    useEffect(() => {
+    const fetchLiveOrders = () => {
         getDashboardOrders()
             .then(data => {
-                if (Array.isArray(data)) setOrders(data);
+                const list = Array.isArray(data) ? data : (data?.orders || data?.data || []);
+                setOrders(list);
                 setLoading(false);
             })
             .catch(err => {
                 console.error(err);
                 setLoading(false);
             });
+    };
+
+    useEffect(() => {
+        fetchLiveOrders();
+
+        const pollTimer = setInterval(fetchLiveOrders, 3000);
+
+        const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:3000';
+        const socket = io(wsUrl, {
+            transports: ['websocket', 'polling'],
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000,
+        });
+
+        const joinAdmin = () => {
+            socket.emit('join:admin');
+        };
+
+        socket.on('connect', joinAdmin);
+        joinAdmin();
+
+        const handleNew = (newOrder: any) => {
+            if (!newOrder) return;
+            const orderIdStr = newOrder.id ? (newOrder.id.startsWith('#') ? newOrder.id : `#DG${newOrder.id.substring(0, 8).toUpperCase()}`) : 'New Order';
+            toast.success(`🔔 New Live Order: ${orderIdStr}`);
+            fetchLiveOrders();
+        };
+
+        socket.on('order:new', handleNew);
+        socket.on('order_created', handleNew);
+        socket.on('order:created', handleNew);
+        socket.on('order:status_changed', fetchLiveOrders);
+
+        return () => {
+            clearInterval(pollTimer);
+            socket.disconnect();
+        };
     }, []);
 
     const activeOrders = orders.filter(o => o.status !== 'DELIVERED' && o.status !== 'CANCELLED');
     const displayedOrders = (filter === 'active' ? (activeOrders.length > 0 ? activeOrders : orders) : orders).slice(0, 10);
+
+    const convertToDrawerOrder = (o: any): Order => {
+        const statusKey = (o.status || 'pending').toLowerCase();
+        const riderName = o.deliveries?.[0]?.deliveryPartner?.name ?? 'Assigned to Fleet';
+        const riderPhone = o.deliveries?.[0]?.deliveryPartner?.phoneNumber ?? '—';
+        const storeName = o.restaurant?.name ?? o.store?.name ?? 'DaGo Partner';
+        const storeCategory = o.restaurant ? 'Restaurant' : 'Grocery';
+        const totalAmount = `₹${o.totalAmount || 0}`;
+        const paymentStatus = o.payments?.[0]?.status === 'COMPLETED' ? 'paid' : (o.payments?.[0]?.paymentMethod === 'CASH' ? 'cod' : 'pending');
+        const paymentMethod = o.payments?.[0]?.paymentMethod ?? 'Cash';
+        
+        const rawItems = o.orderItems || o.items || [];
+        const itemsList: OrderItem[] = Array.isArray(rawItems) && rawItems.length > 0
+            ? rawItems.map((it: any, itIdx: number) => {
+                const itemName = it.menuItem?.name || it.name || `Special Dish ${itIdx + 1}`;
+                const itemQty = it.quantity || 1;
+                const itemPrice = it.price || (o.totalAmount ? Math.round(o.totalAmount / (rawItems.length || 1)) : 150);
+                return {
+                    id: it.id || `it-${itIdx}`,
+                    name: itemName,
+                    quantity: itemQty,
+                    price: itemPrice,
+                    totalPrice: itemPrice * itemQty,
+                    isVeg: it.menuItem?.isVeg ?? (!itemName.toLowerCase().includes('chicken') && !itemName.toLowerCase().includes('mutton') && !itemName.toLowerCase().includes('fish') && !itemName.toLowerCase().includes('meat')),
+                    notes: it.notes || '',
+                };
+            })
+            : [
+                {
+                    id: 'it-default',
+                    name: `${storeName} Special Combo`,
+                    quantity: 1,
+                    price: o.totalAmount || 200,
+                    totalPrice: o.totalAmount || 200,
+                    isVeg: false,
+                }
+            ];
+
+        const subtotal = itemsList.reduce((sum: number, it: any) => sum + (it.totalPrice || (it.price * it.quantity)), 0);
+        const deliveryFee = o.deliveryFee !== undefined ? o.deliveryFee : (o.totalAmount > 500 ? 0 : 35);
+        const platformFee = o.platformFee !== undefined ? o.platformFee : 10;
+        const gstTax = o.tax !== undefined ? o.tax : Math.round(subtotal * 0.05);
+        const discount = o.discount !== undefined ? o.discount : 0;
+        const computedTotal = o.totalAmount ?? (subtotal + deliveryFee + platformFee + gstTax - discount);
+
+        return {
+            id: `#DG${(o.id || 'ORDER').substring(0, 8).toUpperCase()}`,
+            customer: o.customer?.name ?? 'Customer',
+            customerPhone: o.customer?.user?.phoneNumber ?? o.customer?.phoneNumber ?? '—',
+            customerEmail: o.customer?.user?.email ?? o.customer?.email ?? '',
+            customerAvatar: o.customer?.name ? o.customer.name.substring(0, 2).toUpperCase() : 'CU',
+            vendor: storeName,
+            vendorCategory: storeCategory,
+            vendorCity: o.restaurant?.city ?? o.store?.city ?? 'Dindigul',
+            vendorAddress: o.restaurant?.address ?? o.store?.address ?? '',
+            rider: riderName,
+            riderPhone: riderPhone,
+            status: (MAP_STATUS_CLASSES[statusKey] || 'pending') as any,
+            eta: o.status === 'DELIVERED' ? 'Done' : (o.status === 'PREPARING' ? '20 min' : (o.status === 'OUT_FOR_DELIVERY' ? '12 min' : '15 min')),
+            location: o.deliveryAddress?.addressLine1 ?? 'Dindigul',
+            paymentStatus: paymentStatus as any,
+            paymentMethod: paymentMethod as any,
+            amount: totalAmount,
+            items: itemsList.reduce((sum: number, it: any) => sum + it.quantity, 0),
+            itemsList,
+            fees: {
+                subtotal,
+                deliveryFee,
+                platformFee,
+                gstTax,
+                discount,
+                total: computedTotal,
+            },
+            priority: 'medium',
+            createdAt: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
+            timeline: [
+                { status: 'placed', label: 'Order Placed', time: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently', done: true, active: false },
+                { status: 'accepted', label: 'Vendor Accepted', time: '—', done: statusKey !== 'pending', active: statusKey === 'confirmed' },
+                { status: 'preparing', label: 'Preparing', time: '—', done: ['preparing', 'shopping', 'pickedup', 'out_for_delivery', 'delivered'].includes(statusKey), active: statusKey === 'preparing' },
+                { status: 'pickedup', label: 'Picked Up by Rider', time: '—', done: ['pickedup', 'out_for_delivery', 'delivered'].includes(statusKey), active: statusKey === 'pickedup' },
+                { status: 'ontheway', label: 'On The Way', time: '—', done: ['out_for_delivery', 'delivered'].includes(statusKey), active: statusKey === 'out_for_delivery' },
+                { status: 'delivered', label: 'Delivered', time: '—', done: statusKey === 'delivered', active: false },
+            ],
+            raw: o
+        };
+    };
 
     return (
         <div className="glass-card overflow-hidden">
@@ -105,18 +235,20 @@ export default function LiveOrdersTable() {
                                 return (
                                     <tr
                                         key={order.id}
-                                        className="border-b transition-colors cursor-pointer"
+                                        onClick={() => setDrawerOrder(convertToDrawerOrder(order))}
+                                        className="border-b transition-colors cursor-pointer group"
                                         style={{ borderColor: 'rgba(255,255,255,0.04)' }}
                                         onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; }}
                                         onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                                        title="Click to view order details and fee breakdown"
                                     >
                                         <td className="px-4 py-3">
-                                            <span className="text-xs font-mono font-semibold" style={{ color: '#FF6B00' }}>
+                                            <span className="text-xs font-mono font-semibold group-hover:underline" style={{ color: '#FF6B00' }}>
                                                 #DG{order.id.substring(0, 8).toUpperCase()}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3">
-                                            <span className="text-xs font-medium text-white whitespace-nowrap">
+                                            <span className="text-xs font-medium text-white group-hover:text-[#FF6B00] transition-colors whitespace-nowrap">
                                                 {order.customer?.name ?? 'Customer'}
                                             </span>
                                         </td>
@@ -152,6 +284,15 @@ export default function LiveOrdersTable() {
                     </table>
                 )}
             </div>
+
+            {/* Order Detail Drawer */}
+            {drawerOrder && (
+                <OrderDetailDrawer
+                    order={drawerOrder}
+                    onClose={() => setDrawerOrder(null)}
+                    onOpenMap={() => setDrawerOrder(null)}
+                />
+            )}
         </div>
     );
 }

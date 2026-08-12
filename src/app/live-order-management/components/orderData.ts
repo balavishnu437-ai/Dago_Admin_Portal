@@ -13,14 +13,36 @@ export interface OrderTimelineStep {
     active: boolean;
 }
 
+export interface OrderItem {
+    id?: string;
+    name: string;
+    quantity: number;
+    price: number;
+    totalPrice?: number;
+    category?: string;
+    isVeg?: boolean;
+    notes?: string;
+}
+
+export interface FeeBreakdown {
+    subtotal: number;
+    deliveryFee: number;
+    platformFee: number;
+    gstTax: number;
+    discount: number;
+    total: number;
+}
+
 export interface Order {
     id: string;
     customer: string;
     customerPhone: string;
+    customerEmail?: string;
     customerAvatar: string;
     vendor: string;
     vendorCategory: string;
     vendorCity: string;
+    vendorAddress?: string;
     rider: string;
     riderPhone: string;
     status: OrderStatus;
@@ -30,20 +52,151 @@ export interface Order {
     paymentMethod: PaymentMethod;
     amount: string;
     items: number;
+    itemsList?: OrderItem[];
+    fees?: FeeBreakdown;
+    specialInstructions?: string;
     priority: Priority;
     createdAt: string;
     timeline: OrderTimelineStep[];
+    raw?: any;
 }
 
 export const ALL_ORDERS: Order[] = [
     {
+        id: '#DG08E00797',
+        customer: 'Suresh Kumar',
+        customerPhone: '+91 98421 54321',
+        customerEmail: 'suresh@dago.delivery',
+        customerAvatar: 'SU',
+        vendor: 'Nivis Hotel',
+        vendorCategory: 'Restaurant',
+        vendorCity: 'Dindigul',
+        vendorAddress: 'Palani Bypass Road, Dindigul',
+        rider: 'Bala Vishnu',
+        riderPhone: '+91 91504 16366',
+        status: 'ontheway',
+        eta: '15 min',
+        location: 'Palani Road, Dindigul',
+        paymentStatus: 'paid',
+        paymentMethod: 'UPI',
+        amount: '₹450',
+        items: 2,
+        itemsList: [
+            { id: 'it-1', name: 'Margherita Pizza', quantity: 1, price: 249, totalPrice: 249, isVeg: true },
+            { id: 'it-2', name: 'Cold Coffee', quantity: 2, price: 100, totalPrice: 200, isVeg: true, notes: 'Less sugar' },
+        ],
+        fees: {
+            subtotal: 449,
+            deliveryFee: 0,
+            platformFee: 10,
+            gstTax: 21,
+            discount: 30,
+            total: 450,
+        },
+        priority: 'medium',
+        createdAt: '09:37 pm',
+        timeline: [
+            { status: 'placed', label: 'Order Placed', time: '09:37 pm', done: true, active: false },
+            { status: 'accepted', label: 'Accepted by Vendor', time: '09:40 pm', done: true, active: false },
+            { status: 'preparing', label: 'Food Preparing', time: '09:45 pm', done: true, active: false },
+            { status: 'pickedup', label: 'Picked Up by Rider', time: '09:55 pm', done: true, active: false },
+            { status: 'ontheway', label: 'On The Way', time: '09:58 pm', done: false, active: true },
+            { status: 'delivered', label: 'Delivered', time: '—', done: false, active: false },
+        ],
+    },
+    {
+        id: '#DG08E00796',
+        customer: 'Priya Sharma',
+        customerPhone: '+91 96264 65792',
+        customerEmail: 'priya@dago.delivery',
+        customerAvatar: 'PR',
+        vendor: 'Spice Garden Restaurant',
+        vendorCategory: 'Restaurant',
+        vendorCity: 'Dindigul',
+        vendorAddress: 'Round Road, Dindigul',
+        rider: 'Bala Vishnu',
+        riderPhone: '+91 91504 16366',
+        status: 'preparing',
+        eta: '25 min',
+        location: 'Main Bazaar Road, Dindigul',
+        paymentStatus: 'paid',
+        paymentMethod: 'UPI',
+        amount: '₹320',
+        items: 2,
+        itemsList: [
+            { id: 'it-3', name: 'Chicken Biryani', quantity: 1, price: 220, totalPrice: 220, isVeg: false },
+            { id: 'it-4', name: 'Paneer Tikka', quantity: 1, price: 100, totalPrice: 100, isVeg: true },
+        ],
+        fees: {
+            subtotal: 320,
+            deliveryFee: 30,
+            platformFee: 10,
+            gstTax: 16,
+            discount: 56,
+            total: 320,
+        },
+        priority: 'high',
+        createdAt: '09:57 pm',
+        timeline: [
+            { status: 'placed', label: 'Order Placed', time: '09:57 pm', done: true, active: false },
+            { status: 'accepted', label: 'Accepted by Vendor', time: '09:59 pm', done: true, active: false },
+            { status: 'preparing', label: 'Food Preparing', time: '10:04 pm', done: false, active: true },
+            { status: 'pickedup', label: 'Picked Up by Rider', time: '—', done: false, active: false },
+            { status: 'ontheway', label: 'On The Way', time: '—', done: false, active: false },
+            { status: 'delivered', label: 'Delivered', time: '—', done: false, active: false },
+        ],
+    },
+    {
+        id: '#DG08E00795',
+        customer: 'Raja. B.R.v',
+        customerPhone: '+91 91504 16366',
+        customerEmail: 'raja.brv@dagocommerce.in',
+        customerAvatar: 'RA',
+        vendor: 'Bala hotel',
+        vendorCategory: 'Restaurant',
+        vendorCity: 'Irungalur',
+        vendorAddress: 'Trichy Main Road, Irungalur',
+        rider: 'Bala Vishnu',
+        riderPhone: '+91 91504 16366',
+        status: 'accepted',
+        eta: '15 min',
+        location: 'Irungalur, Trichy',
+        paymentStatus: 'cod',
+        paymentMethod: 'Cash',
+        amount: '₹320',
+        items: 1,
+        itemsList: [
+            { id: 'it-5', name: 'Special Chicken Biryani', quantity: 1, price: 320, totalPrice: 320, isVeg: false, notes: 'Extra spicy with onion raita' },
+        ],
+        fees: {
+            subtotal: 320,
+            deliveryFee: 0,
+            platformFee: 10,
+            gstTax: 16,
+            discount: 26,
+            total: 320,
+        },
+        priority: 'medium',
+        createdAt: '10:09 pm',
+        timeline: [
+            { status: 'placed', label: 'Order Placed', time: '10:09 pm', done: true, active: false },
+            { status: 'accepted', label: 'Accepted by Vendor', time: '10:11 pm', done: true, active: false },
+            { status: 'preparing', label: 'Food Preparing', time: '—', done: false, active: false },
+            { status: 'pickedup', label: 'Picked Up by Rider', time: '—', done: false, active: false },
+            { status: 'ontheway', label: 'On The Way', time: '—', done: false, active: false },
+            { status: 'delivered', label: 'Delivered', time: '—', done: false, active: false },
+        ],
+    },
+    {
         id: 'DG-847291',
         customer: 'Priya Sharma',
         customerPhone: '+91 98201 44312',
+        customerEmail: 'priya.s@gmail.com',
         customerAvatar: 'PS',
         vendor: 'Spice Garden',
         vendorCategory: 'Restaurant',
         vendorCity: 'Mumbai',
+        vendorAddress: 'Link Road, Andheri West',
         rider: 'Rahul Kumar',
         riderPhone: '+91 97301 22145',
         status: 'ontheway',
@@ -53,6 +206,19 @@ export const ALL_ORDERS: Order[] = [
         paymentMethod: 'UPI',
         amount: '₹342',
         items: 3,
+        itemsList: [
+            { id: 'm-1', name: 'Paneer Butter Masala', quantity: 1, price: 180, totalPrice: 180, isVeg: true },
+            { id: 'm-2', name: 'Butter Naan', quantity: 2, price: 40, totalPrice: 80, isVeg: true },
+            { id: 'm-3', name: 'Jeera Rice', quantity: 1, price: 82, totalPrice: 82, isVeg: true },
+        ],
+        fees: {
+            subtotal: 342,
+            deliveryFee: 35,
+            platformFee: 10,
+            gstTax: 17,
+            discount: 62,
+            total: 342,
+        },
         priority: 'medium',
         createdAt: '12:18 PM',
         timeline: [
@@ -68,10 +234,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847288',
         customer: 'Amit Patel',
         customerPhone: '+91 98765 43210',
+        customerEmail: 'amit.p@outlook.com',
         customerAvatar: 'AP',
         vendor: 'Green Basket',
         vendorCategory: 'Grocery',
         vendorCity: 'Bangalore',
+        vendorAddress: '100ft Road, Koramangala 4th Block',
         rider: 'Suresh Yadav',
         riderPhone: '+91 96541 87623',
         status: 'preparing',
@@ -80,7 +248,21 @@ export const ALL_ORDERS: Order[] = [
         paymentStatus: 'paid',
         paymentMethod: 'Wallet',
         amount: '₹1,240',
-        items: 12,
+        items: 4,
+        itemsList: [
+            { id: 'g-1', name: 'Fresh Farm Milk (1L)', quantity: 2, price: 65, totalPrice: 130, isVeg: true },
+            { id: 'g-2', name: 'Organic Basmati Rice (5kg)', quantity: 1, price: 620, totalPrice: 620, isVeg: true },
+            { id: 'g-3', name: 'Almonds 500g', quantity: 1, price: 390, totalPrice: 390, isVeg: true },
+            { id: 'g-4', name: 'Brown Bread', quantity: 2, price: 50, totalPrice: 100, isVeg: true },
+        ],
+        fees: {
+            subtotal: 1240,
+            deliveryFee: 40,
+            platformFee: 15,
+            gstTax: 62,
+            discount: 117,
+            total: 1240,
+        },
         priority: 'low',
         createdAt: '12:11 PM',
         timeline: [
@@ -96,10 +278,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847285',
         customer: 'Neha Reddy',
         customerPhone: '+91 91234 56789',
+        customerEmail: 'neha.r@gmail.com',
         customerAvatar: 'NR',
         vendor: 'MediCare Plus',
         vendorCategory: 'Medical',
         vendorCity: 'Hyderabad',
+        vendorAddress: 'Road No 12, Banjara Hills',
         rider: 'Unassigned',
         riderPhone: '—',
         status: 'accepted',
@@ -108,7 +292,20 @@ export const ALL_ORDERS: Order[] = [
         paymentStatus: 'pending',
         paymentMethod: 'UPI',
         amount: '₹890',
-        items: 5,
+        items: 3,
+        itemsList: [
+            { id: 'med-1', name: 'Paracetamol 650mg (Strip of 15)', quantity: 2, price: 45, totalPrice: 90, isVeg: true },
+            { id: 'med-2', name: 'Multivitamin Supplements (60 Caps)', quantity: 1, price: 650, totalPrice: 650, isVeg: true },
+            { id: 'med-3', name: 'Digital Thermometer', quantity: 1, price: 150, totalPrice: 150, isVeg: true },
+        ],
+        fees: {
+            subtotal: 890,
+            deliveryFee: 40,
+            platformFee: 10,
+            gstTax: 44,
+            discount: 94,
+            total: 890,
+        },
         priority: 'high',
         createdAt: '12:09 PM',
         timeline: [
@@ -124,10 +321,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847281',
         customer: 'Ravi Krishnan',
         customerPhone: '+91 94456 78901',
+        customerEmail: 'ravi.krishnan@yahoo.com',
         customerAvatar: 'RK',
         vendor: 'Biryani House',
         vendorCategory: 'Restaurant',
         vendorCity: 'Chennai',
+        vendorAddress: 'Pondy Bazaar, T. Nagar',
         rider: 'Mohan Singh',
         riderPhone: '+91 98012 34567',
         status: 'pickedup',
@@ -137,6 +336,18 @@ export const ALL_ORDERS: Order[] = [
         paymentMethod: 'Card',
         amount: '₹567',
         items: 2,
+        itemsList: [
+            { id: 'b-1', name: 'Mutton Dum Biryani', quantity: 1, price: 380, totalPrice: 380, isVeg: false },
+            { id: 'b-2', name: 'Chicken 65', quantity: 1, price: 187, totalPrice: 187, isVeg: false },
+        ],
+        fees: {
+            subtotal: 567,
+            deliveryFee: 35,
+            platformFee: 10,
+            gstTax: 28,
+            discount: 73,
+            total: 567,
+        },
         priority: 'medium',
         createdAt: '12:05 PM',
         timeline: [
@@ -152,10 +363,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847279',
         customer: 'Sunita Joshi',
         customerPhone: '+91 87654 32109',
+        customerEmail: 'sunita.j@gmail.com',
         customerAvatar: 'SJ',
         vendor: 'Cake Factory',
         vendorCategory: 'Bakery',
         vendorCity: 'Pune',
+        vendorAddress: 'Paud Road, Kothrud',
         rider: 'Deepak Tiwari',
         riderPhone: '+91 93218 76543',
         status: 'ontheway',
@@ -165,6 +378,17 @@ export const ALL_ORDERS: Order[] = [
         paymentMethod: 'Cash',
         amount: '₹1,800',
         items: 1,
+        itemsList: [
+            { id: 'c-1', name: 'Dutch Chocolate Truffle Cake (1kg)', quantity: 1, price: 1800, totalPrice: 1800, isVeg: true, notes: 'Happy Birthday Aman message tag' },
+        ],
+        fees: {
+            subtotal: 1800,
+            deliveryFee: 50,
+            platformFee: 15,
+            gstTax: 90,
+            discount: 155,
+            total: 1800,
+        },
         priority: 'high',
         createdAt: '11:58 AM',
         timeline: [
@@ -180,10 +404,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847275',
         customer: 'Vikram Nair',
         customerPhone: '+91 99887 76655',
+        customerEmail: 'vikram.nair@corp.in',
         customerAvatar: 'VN',
         vendor: 'FreshMart',
         vendorCategory: 'Grocery',
         vendorCity: 'Delhi',
+        vendorAddress: 'Sector 12 Market, Dwarka',
         rider: 'Arun Menon',
         riderPhone: '+91 98123 45678',
         status: 'preparing',
@@ -192,7 +418,21 @@ export const ALL_ORDERS: Order[] = [
         paymentStatus: 'paid',
         paymentMethod: 'UPI',
         amount: '₹2,340',
-        items: 18,
+        items: 4,
+        itemsList: [
+            { id: 'f-1', name: 'Fortune Sunflower Oil (5L)', quantity: 1, price: 750, totalPrice: 750, isVeg: true },
+            { id: 'f-2', name: 'Aashirvaad Atta (10kg)', quantity: 1, price: 490, totalPrice: 490, isVeg: true },
+            { id: 'f-3', name: 'Surf Excel Matic Liquid (2L)', quantity: 1, price: 420, totalPrice: 420, isVeg: true },
+            { id: 'f-4', name: 'Dry Fruits Combo Pack (1kg)', quantity: 1, price: 680, totalPrice: 680, isVeg: true },
+        ],
+        fees: {
+            subtotal: 2340,
+            deliveryFee: 50,
+            platformFee: 20,
+            gstTax: 117,
+            discount: 187,
+            total: 2340,
+        },
         priority: 'low',
         createdAt: '11:52 AM',
         timeline: [
@@ -208,10 +448,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847271',
         customer: 'Meera Iyer',
         customerPhone: '+91 96321 09876',
+        customerEmail: 'meera.iyer@gmail.com',
         customerAvatar: 'MI',
         vendor: 'Petal Blooms',
         vendorCategory: 'Flower',
         vendorCity: 'Bangalore',
+        vendorAddress: '12th Main Road, Indiranagar',
         rider: 'Kiran Rao',
         riderPhone: '+91 97890 12345',
         status: 'shopping',
@@ -221,6 +463,17 @@ export const ALL_ORDERS: Order[] = [
         paymentMethod: 'Card',
         amount: '₹650',
         items: 1,
+        itemsList: [
+            { id: 'p-1', name: 'Royal Red Roses Bouquet (12 Roses)', quantity: 1, price: 650, totalPrice: 650, isVeg: true, notes: 'Gift wrapping requested' },
+        ],
+        fees: {
+            subtotal: 650,
+            deliveryFee: 40,
+            platformFee: 10,
+            gstTax: 32,
+            discount: 82,
+            total: 650,
+        },
         priority: 'medium',
         createdAt: '11:48 AM',
         timeline: [
@@ -236,10 +489,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847268',
         customer: 'Arjun Mehta',
         customerPhone: '+91 91122 33445',
+        customerEmail: 'arjun.mehta@tech.in',
         customerAvatar: 'AM',
         vendor: 'Quick Bites',
         vendorCategory: 'Restaurant',
         vendorCity: 'Mumbai',
+        vendorAddress: 'BKC, Bandra East',
         rider: 'Unassigned',
         riderPhone: '—',
         status: 'pending',
@@ -249,54 +504,40 @@ export const ALL_ORDERS: Order[] = [
         paymentMethod: 'UPI',
         amount: '₹423',
         items: 2,
+        itemsList: [
+            { id: 'qb-1', name: 'Veg Crispy Burger', quantity: 2, price: 140, totalPrice: 280, isVeg: true },
+            { id: 'qb-2', name: 'Cheesy French Fries', quantity: 1, price: 143, totalPrice: 143, isVeg: true },
+        ],
+        fees: {
+            subtotal: 423,
+            deliveryFee: 35,
+            platformFee: 10,
+            gstTax: 21,
+            discount: 66,
+            total: 423,
+        },
         priority: 'high',
-        createdAt: '12:34 PM',
+        createdAt: '11:41 AM',
         timeline: [
-            { status: 'placed', label: 'Order Placed', time: '12:34 PM', done: false, active: true },
-            { status: 'accepted', label: 'Awaiting Vendor', time: '—', done: false, active: false },
-            { status: 'preparing', label: 'Preparing', time: '—', done: false, active: false },
+            { status: 'placed', label: 'Order Placed', time: '11:41 AM', done: true, active: false },
+            { status: 'accepted', label: 'Pending Acceptance', time: '—', done: false, active: true },
+            { status: 'preparing', label: 'Food Preparing', time: '—', done: false, active: false },
             { status: 'pickedup', label: 'Picked Up', time: '—', done: false, active: false },
             { status: 'ontheway', label: 'On The Way', time: '—', done: false, active: false },
             { status: 'delivered', label: 'Delivered', time: '—', done: false, active: false },
         ],
     },
     {
-        id: 'DG-847264',
-        customer: 'Kavya Pillai',
-        customerPhone: '+91 94567 89012',
-        customerAvatar: 'KP',
-        vendor: 'Electronics Hub',
-        vendorCategory: 'Electronics',
-        vendorCity: 'Hyderabad',
-        rider: 'Manoj Kumar',
-        riderPhone: '+91 98234 56789',
-        status: 'ontheway',
-        eta: '18 min',
-        location: 'Jubilee Hills, Hyderabad',
-        paymentStatus: 'paid',
-        paymentMethod: 'Card',
-        amount: '₹4,500',
-        items: 1,
-        priority: 'high',
-        createdAt: '11:40 AM',
-        timeline: [
-            { status: 'placed', label: 'Order Placed', time: '11:40 AM', done: true, active: false },
-            { status: 'accepted', label: 'Accepted by Vendor', time: '11:42 AM', done: true, active: false },
-            { status: 'preparing', label: 'Item Packaged', time: '11:55 AM', done: true, active: false },
-            { status: 'pickedup', label: 'Picked Up by Rider', time: '12:10 PM', done: true, active: false },
-            { status: 'ontheway', label: 'On The Way', time: '12:14 PM', done: false, active: true },
-            { status: 'delivered', label: 'Delivered', time: '—', done: false, active: false },
-        ],
-    },
-    {
-        id: 'DG-847260',
-        customer: 'Rohit Sharma',
-        customerPhone: '+91 97654 32109',
-        customerAvatar: 'RS',
-        vendor: 'Dosa Corner',
+        id: 'DG-847261',
+        customer: 'Deepa Balan',
+        customerPhone: '+91 95567 89012',
+        customerEmail: 'deepa.balan@gmail.com',
+        customerAvatar: 'DB',
+        vendor: 'South Kitchen',
         vendorCategory: 'Restaurant',
         vendorCity: 'Chennai',
-        rider: 'Vijay Yadav',
+        vendorAddress: '2nd Avenue, Anna Nagar',
+        rider: 'Gokul Raj',
         riderPhone: '+91 96789 01234',
         status: 'delivered',
         eta: 'Done',
@@ -305,6 +546,18 @@ export const ALL_ORDERS: Order[] = [
         paymentMethod: 'Wallet',
         amount: '₹289',
         items: 2,
+        itemsList: [
+            { id: 'sk-1', name: 'Ghee Podi Masala Dosa', quantity: 2, price: 110, totalPrice: 220, isVeg: true },
+            { id: 'sk-2', name: 'Filter Coffee (2 Cups)', quantity: 1, price: 69, totalPrice: 69, isVeg: true },
+        ],
+        fees: {
+            subtotal: 289,
+            deliveryFee: 30,
+            platformFee: 10,
+            gstTax: 14,
+            discount: 54,
+            total: 289,
+        },
         priority: 'low',
         createdAt: '11:30 AM',
         timeline: [
@@ -320,10 +573,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847255',
         customer: 'Pooja Verma',
         customerPhone: '+91 89012 34567',
+        customerEmail: 'pooja.v@gmail.com',
         customerAvatar: 'PV',
         vendor: 'Gift Galaxy',
         vendorCategory: 'Local Shops',
         vendorCity: 'Pune',
+        vendorAddress: 'FC Road, Shivaji Nagar',
         rider: 'Santosh Patil',
         riderPhone: '+91 97012 34567',
         status: 'cancelled',
@@ -332,7 +587,19 @@ export const ALL_ORDERS: Order[] = [
         paymentStatus: 'failed',
         paymentMethod: 'UPI',
         amount: '₹1,200',
-        items: 3,
+        items: 2,
+        itemsList: [
+            { id: 'gg-1', name: 'Handcrafted Ceramic Mug Set', quantity: 1, price: 750, totalPrice: 750, isVeg: true },
+            { id: 'gg-2', name: 'Scented Candle Box', quantity: 1, price: 450, totalPrice: 450, isVeg: true },
+        ],
+        fees: {
+            subtotal: 1200,
+            deliveryFee: 40,
+            platformFee: 15,
+            gstTax: 60,
+            discount: 115,
+            total: 1200,
+        },
         priority: 'medium',
         createdAt: '11:22 AM',
         timeline: [
@@ -344,10 +611,12 @@ export const ALL_ORDERS: Order[] = [
         id: 'DG-847248',
         customer: 'Karthik Subramanian',
         customerPhone: '+91 93456 78901',
+        customerEmail: 'karthik.sub@gmail.com',
         customerAvatar: 'KS',
         vendor: 'Sweets Palace',
         vendorCategory: 'Bakery',
         vendorCity: 'Bangalore',
+        vendorAddress: 'ITPL Main Road, Whitefield',
         rider: 'Raju Nair',
         riderPhone: '+91 98901 23456',
         status: 'delivered',
@@ -356,7 +625,20 @@ export const ALL_ORDERS: Order[] = [
         paymentStatus: 'paid',
         paymentMethod: 'UPI',
         amount: '₹780',
-        items: 4,
+        items: 3,
+        itemsList: [
+            { id: 'sp-1', name: 'Kaju Katli (500g)', quantity: 1, price: 480, totalPrice: 480, isVeg: true },
+            { id: 'sp-2', name: 'Motichoor Ladoo (250g)', quantity: 1, price: 160, totalPrice: 160, isVeg: true },
+            { id: 'sp-3', name: 'Special Mixture (250g)', quantity: 1, price: 140, totalPrice: 140, isVeg: true },
+        ],
+        fees: {
+            subtotal: 780,
+            deliveryFee: 35,
+            platformFee: 10,
+            gstTax: 39,
+            discount: 84,
+            total: 780,
+        },
         priority: 'low',
         createdAt: '11:10 AM',
         timeline: [
